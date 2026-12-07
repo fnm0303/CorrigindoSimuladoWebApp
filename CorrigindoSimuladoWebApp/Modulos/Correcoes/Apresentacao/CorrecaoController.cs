@@ -102,53 +102,145 @@ public sealed class CorrecaoController : Controller
     [HttpPost]
     public ActionResult Cadastrar(CadastrarCorrecaoViewModel viewModel)
     {
-        Prova? provaSelecionada = repositorioProva.SelecionarPorId(viewModel.ProvaId);
-        Aluno? alunoSelecionado = viewModel.AlunoId.HasValue ? repositorioAluno.SelecionarPorId(viewModel.AlunoId.Value) : null;
+        Prova? provaSelecionada =
+            repositorioProva.SelecionarPorId(viewModel.ProvaId);
+
+        Aluno? alunoSelecionado =
+            viewModel.AlunoId.HasValue
+                ? repositorioAluno.SelecionarPorId(viewModel.AlunoId.Value)
+                : null;
 
         if (provaSelecionada == null || alunoSelecionado == null)
             return NotFound();
 
-        // VALIDAÇÃO 1: Impede que o aluno tenha duas notas na mesma prova
-        bool alunoJaFezAProva = repositorioCorrecao.SelecionarTodos()
-            .Any(c => c.Prova.Id == provaSelecionada.Id && c.Aluno.Id == alunoSelecionado.Id);
+
+        // ============================================================
+        // VALIDAÇÃO 1
+        // Impede duas correções para o mesmo aluno na mesma prova
+        // ============================================================
+
+        bool alunoJaFezAProva =
+            repositorioCorrecao
+                .SelecionarTodos()
+                .Any(c =>
+                    c.Prova.Id == provaSelecionada.Id &&
+                    c.Aluno.Id == alunoSelecionado.Id
+                );
 
         if (alunoJaFezAProva)
-            ModelState.AddModelError(nameof(viewModel.AlunoId), "Este aluno já possui uma correção registrada para esta prova.");
-
-        // VALIDAÇÃO 2: O gabarito tem que ter o mesmo tamanho da quantidade de questões da prova
-        if (!string.IsNullOrEmpty(viewModel.GabaritoAluno))
         {
-            string gabaritoLimpo = viewModel.GabaritoAluno.Replace(" ", "").Trim();
+            ModelState.AddModelError(
+                nameof(viewModel.AlunoId),
+                "Este aluno já possui uma correção registrada para esta prova."
+            );
+        }
 
-            if (gabaritoLimpo.Length != provaSelecionada.QuantidadeQuestoes)
+
+        // ============================================================
+        // VALIDAÇÃO 2
+        // Quantidade de respostas
+        // ============================================================
+
+        if (!string.IsNullOrWhiteSpace(viewModel.GabaritoAluno))
+        {
+            string gabaritoLimpo =
+                viewModel.GabaritoAluno
+                    .Replace(" ", "")
+                    .Trim();
+
+            if (gabaritoLimpo.Length !=
+                provaSelecionada.QuantidadeQuestoes)
             {
                 ModelState.AddModelError(
                     nameof(viewModel.GabaritoAluno),
-                    $"O gabarito deve conter exatamente {provaSelecionada.QuantidadeQuestoes} letras. Você digitou {gabaritoLimpo.Length}."
+                    $"O gabarito deve conter exatamente " +
+                    $"{provaSelecionada.QuantidadeQuestoes} letras. " +
+                    $"Você digitou {gabaritoLimpo.Length}."
                 );
             }
         }
-
-        // Se houver erros (validação do C# ou as validações acima)
-        if (!ModelState.IsValid)
+        else
         {
-            // Recarrega os alunos da turma para o dropdown não sumir na tela de erro
-            viewModel = viewModel with
-            {
-                AlunosDisponiveis = repositorioAluno.SelecionarTodos()
-                    .Where(a => a.Turma.Id == provaSelecionada.Turma.Id)
-                    .Select(a => new SelecionarItemViewModel(a.Id, a.Nome)).ToList()
-            };
-
-            return View("/Modulos/Correcoes/Apresentacao/Views/Cadastrar.cshtml", new { provaId = viewModel.ProvaId });
+            ModelState.AddModelError(
+                nameof(viewModel.GabaritoAluno),
+                "O gabarito do aluno não foi informado."
+            );
         }
 
-        // Salva a correção (A sua entidade Correcao já calcula os acertos automaticamente no construtor)
-        Correcao novaCorrecao = new Correcao(provaSelecionada, alunoSelecionado, viewModel.GabaritoAluno!);
+
+        // ============================================================
+        // VALIDAÇÃO 3
+        // OMR encontrou alguma questão ambígua?
+        // ============================================================
+
+        if (!string.IsNullOrWhiteSpace(viewModel.GabaritoAluno) &&
+            viewModel.GabaritoAluno.Contains('?'))
+        {
+            ModelState.AddModelError(
+                nameof(viewModel.GabaritoAluno),
+                "O leitor não conseguiu identificar com segurança " +
+                "uma ou mais respostas. Revise as questões marcadas com '?'."
+            );
+        }
+
+
+        // ============================================================
+        // SE HOUVER ERRO
+        // ============================================================
+
+        if (!ModelState.IsValid)
+        {
+            viewModel = viewModel with
+            {
+                AlunosDisponiveis =
+                    repositorioAluno
+                        .SelecionarTodos()
+                        .Where(a =>
+                            a.Turma.Id ==
+                            provaSelecionada.Turma.Id)
+                        .Select(a =>
+                            new SelecionarItemViewModel(
+                                a.Id,
+                                a.Nome))
+                        .ToList()
+            };
+
+            // IMPORTANTE:
+            // retorna o ViewModel completo.
+            // NÃO use "new { provaId = ... }".
+
+            return View(
+                "/Modulos/Correcoes/Apresentacao/Views/Cadastrar.cshtml",
+                viewModel
+            );
+        }
+
+
+        // ============================================================
+        // SALVAR
+        // ============================================================
+
+        Correcao novaCorrecao =
+            new Correcao(
+                provaSelecionada,
+                alunoSelecionado,
+                viewModel.GabaritoAluno!
+            );
+
         repositorioCorrecao.Cadastrar(novaCorrecao);
 
-        // Redireciona para a listagem (Tabela)
-        return RedirectToAction(nameof(Listar));
+
+        // ============================================================
+        // REDIRECIONAR PARA A LISTAGEM DA PROVA
+        // ============================================================
+
+        return RedirectToAction(
+            nameof(Listar),
+            new
+            {
+                provaId = provaSelecionada.Id
+            }
+        );
     }
 
     [HttpGet]
@@ -240,6 +332,154 @@ public sealed class CorrecaoController : Controller
         );
 
         return View("/Modulos/Correcoes/Apresentacao/Views/DetalharCorrecao.cshtml", viewModel);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult> ProcessarGabaritoOmr(Guid provaId, IFormFile imagemGabarito,
+        [FromServices] ILeitorDeGabarito leitorOmr)
+    {
+        // 1. Busca a prova para não quebrar a View (NomeProva e QuantidadeQuestoes)
+        Prova? provaSelecionada = repositorioProva.SelecionarPorId(provaId);
+        if (provaSelecionada == null)
+            return NotFound();
+
+        if (imagemGabarito == null || imagemGabarito.Length == 0)
+        {
+            TempData["Erro"] = "Por favor, envie a foto do gabarito.";
+            return RedirectToAction("Cadastrar", new { provaId = provaId });
+        }
+
+        // 2. Manda a imagem para a implementação OMR ler as bolinhas
+        using var stream = imagemGabarito.OpenReadStream();
+        ResultadoLeituraGabarito resultado = await leitorOmr.LerImagemAsync(stream);
+
+        if (!resultado.Sucesso)
+        {
+            TempData["Erro"] = $"Falha ao ler o gabarito: {resultado.MensagemErro}";
+            return RedirectToAction("Cadastrar", new { provaId = provaId });
+        }
+
+        // 3. Busca o Aluno pela matrícula que o OMR leu 
+        Aluno? alunoEncontrado = null;
+
+        // Tenta converter a string (ex: "1234567") para int de forma segura
+        if (int.TryParse(resultado.NumeroMatricula, out int matriculaLida))
+        {
+            // Agora compara int com int
+            alunoEncontrado = repositorioAluno.SelecionarTodos()
+                .FirstOrDefault(a => a.NumeroDeMatricula == matriculaLida);
+        }
+
+        // 4. Recarrega os alunos da turma para preencher o <select>
+        List<SelecionarItemViewModel> alunosDaTurma = repositorioAluno.SelecionarTodos()
+            .Where(a => a.Turma.Id == provaSelecionada.Turma.Id)
+            .Select(a => new SelecionarItemViewModel(a.Id, a.Nome))
+            .ToList();
+
+        // 5. Monta a ViewModel com os dados REAIS lidos do gabarito
+        var viewModel = new CadastrarCorrecaoViewModel(
+            provaSelecionada.Id,
+            provaSelecionada.Nome,
+            provaSelecionada.QuantidadeQuestoes,
+            alunoEncontrado?.Id, // ID do aluno encontrado preencherá o <select> automaticamente!
+            resultado.LetrasGabarito, // As letras lidas preencherão o <input> automaticamente!
+            alunosDaTurma
+        );
+
+        // Devolve a mesma View de cadastro, mas agora com os campos preenchidos
+        return View("/Modulos/Correcoes/Apresentacao/Views/Cadastrar.cshtml", viewModel);
+    }
+
+    [HttpGet]
+    public ActionResult ExportarGeralCsv(Guid provaId)
+    {
+        // 1. Busca todas as correções cadastradas para esta prova específica
+        var correcoes = repositorioCorrecao.SelecionarTodos()
+            .Where(c => c.Prova.Id == provaId)
+            .ToList();
+
+        if (!correcoes.Any())
+            return RedirectToAction(nameof(Listar));
+
+        var prova = correcoes.First().Prova;
+        int totalQuestoes = prova.QuantidadeQuestoes;
+        string gabaritoProva = prova.GabaritoCorreto.Replace(" ", "").ToUpper();
+
+        var relatorio = new System.Text.StringBuilder();
+
+        // 2. Monta a linha de cabeçalho dinamicamente
+        var cabecalho = new System.Text.StringBuilder();
+        cabecalho.Append("Nome do Aluno;Total de Acertos");
+        for (int i = 1; i <= totalQuestoes; i++)
+        {
+            cabecalho.Append($";Q{i}");
+        }
+        relatorio.AppendLine(cabecalho.ToString());
+
+        // 3. Preenche uma linha para cada aluno
+        foreach (var correcao in correcoes)
+        {
+            string nomeAluno = correcao.Aluno.Nome.Replace(";", " "); // Evita quebra de sintaxe no CSV
+            string gabaritoAluno = correcao.GabaritoAluno.Replace(" ", "").ToUpper();
+
+            var linhaAluno = new System.Text.StringBuilder();
+            linhaAluno.Append($"{nomeAluno};{correcao.NumeroAcertos}");
+
+            for (int i = 0; i < totalQuestoes; i++)
+            {
+                char respAluno = i < gabaritoAluno.Length ? gabaritoAluno[i] : ' ';
+                char respProva = i < gabaritoProva.Length ? gabaritoProva[i] : ' ';
+
+                // 1 se acertou, 0 se errou ou em branco
+                int pontuacao = (respAluno != ' ' && respAluno == respProva) ? 1 : 0;
+                linhaAluno.Append($";{pontuacao}");
+            }
+
+            relatorio.AppendLine(linhaAluno.ToString());
+        }
+
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(relatorio.ToString());
+        string nomeArquivo = $"Resultado_Turma_{prova.Nome.Replace(" ", "_")}.csv";
+
+        // Retorna o arquivo formatado para download direto no Excel
+        return File(bytes, "text/csv", nomeArquivo);
+    }
+
+    [HttpGet]
+    public ActionResult ExportarExcel(Guid id)
+    {
+        Correcao? correcao = repositorioCorrecao.SelecionarPorId(id);
+        if (correcao == null)
+            return NotFound();
+
+        // Cria o conteúdo estruturado em formato CSV/Tabular compatível com Excel (.csv abre direto no Excel)
+        var relatorio = new System.Text.StringBuilder();
+        relatorio.AppendLine($"Aluno:;{correcao.Aluno.Nome}");
+        relatorio.AppendLine($"Prova:;{correcao.Prova.Nome}");
+        relatorio.AppendLine($"Acertos:;{correcao.NumeroAcertos} de {correcao.Prova.QuantidadeQuestoes}");
+        relatorio.AppendLine();
+        relatorio.AppendLine("Questão;Gabarito Prova;Resposta Aluno;Situação");
+        relatorio.AppendLine("Questão;Gabarito Correto;Resposta Aluno;Situação;Pontuação");
+
+        string gabaritoAluno = correcao.GabaritoAluno.Replace(" ", "").ToUpper();
+        string gabaritoProva = correcao.Prova.GabaritoCorreto.Replace(" ", "").ToUpper();
+
+        for (int i = 0; i < correcao.Prova.QuantidadeQuestoes; i++)
+        {
+            char respAluno = gabaritoAluno[i];
+            char respProva = gabaritoProva[i];
+            string status = respAluno == respProva ? "Correta" : "Incorreta";
+
+            int pontuacao = respAluno == respProva ? 1 : 0;
+
+            relatorio.AppendLine($"Questão {i + 1};{respProva};{respAluno};{status};{pontuacao}");
+        }
+
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(relatorio.ToString());
+        string nomeArquivo = $"Resultado_{correcao.Aluno.Nome.Replace(" ", "_")}.csv";
+
+        // Retorna o arquivo para download como planilha
+        return File(bytes, "text/csv", nomeArquivo);
     }
 
     private List<SelecionarItemViewModel>? ObterAlunosDisponiveis()
