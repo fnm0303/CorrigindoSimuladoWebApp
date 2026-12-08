@@ -6,7 +6,7 @@
 }
 
 <div class="row justify-content-center my-3 my-md-4">
-    <div class="col-12 col-md-10 col-lg-8 col-xl-7 col-xxl-6">
+    <div class="col-12" style="max-width: 820px;">
 
         <form asp-controller="Correcao" asp-action="Cadastrar" method="post" enctype="multipart/form-data">
 
@@ -16,7 +16,7 @@
             <input type="hidden" asp-for="QuantidadeQuestoes" />
 
             <!-- Card Principal -->
-            <div class="p-4 p-md-5 bg-white shadow-sm rounded-4 border-start border-5"
+            <div class="p-4 p-lg-5 bg-white shadow-sm rounded-4 border-start border-5"
                  style="border-color: #0f2d59 !important;">
 
                 <!-- Cabeçalho -->
@@ -105,18 +105,25 @@
                             </div>
 
                             <!-- Botões de Ação -->
-                            <div class=" d-grid gap-2 d-sm-flex justify-content-sm-end">
+                            <div class="d-grid gap-2 d-sm-flex flex-sm-wrap justify-content-sm-end align-items-sm-center">
+
+                                <!-- Atalho para o envio em lote (várias fotos de uma vez) -->
+                                <a asp-controller="Correcao" asp-action="LancarEmLote" asp-route-provaId="@Model.ProvaId"
+                                   class="btn btn-lg bg-white shadow-sm rounded-pill px-3 text-nowrap order-3 order-sm-1 me-sm-auto"
+                                   style="color: #0f2d59; border: 2px dashed #0f2d59; transition: 0.2s;">
+                                    <i class="bi bi-images me-2"></i>Enviar em lote
+                                </a>
 
                                 <!-- Botão Voltar (Volta para a seleção de prova) -->
                                 <a asp-controller="Correcao" asp-action="SelecionarProva"
-                                   class="btn btn-lg bg-white shadow-sm rounded-pill px-4 text-nowrap order-2 order-sm-1"
+                                   class="btn btn-lg bg-white shadow-sm rounded-pill px-3 text-nowrap order-2 order-sm-2"
                                    style="color: #0f2d59; border: 2px solid #0f2d59; transition: 0.2s;">
                                     <i class="bi bi-arrow-left me-2"></i>Mudar Prova
                                 </a>
 
                                 <!-- Botão Salvar -->
                                 <button type="submit"
-                                        class="btn btn-lg text-white shadow-sm rounded-pill px-4 text-nowrap order-1 order-sm-2"
+                                        class="btn btn-lg text-white shadow-sm rounded-pill px-3 text-nowrap order-1 order-sm-3"
                                         style="background-color: #0f2d59; border: 2px solid #0f2d59; transition: 0.2s;">
                                     <i class="bi bi-check-lg fs-5 me-2"></i>Salvar Correção
                                 </button>

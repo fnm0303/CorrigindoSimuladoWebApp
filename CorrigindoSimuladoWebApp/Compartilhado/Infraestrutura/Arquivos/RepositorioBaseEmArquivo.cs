@@ -14,14 +14,28 @@ public abstract class RepositorioBaseEmArquivo<TEntidade> where TEntidade : Enti
 
     public void Cadastrar(TEntidade novoRegistro)
     {
-        if (novoRegistro.Id == Guid.Empty)
+        CadastrarVarios(new[] { novoRegistro });
+    }
+
+    public void CadastrarVarios(IEnumerable<TEntidade> novosRegistros)
+    {
+        bool adicionouAlgum = false;
+
+        foreach (TEntidade novoRegistro in novosRegistros)
         {
-            novoRegistro.Id = Guid.NewGuid();
+            if (novoRegistro.Id == Guid.Empty)
+            {
+                novoRegistro.Id = Guid.NewGuid();
+            }
+
+            registros.Add(novoRegistro);
+
+            adicionouAlgum = true;
         }
 
-        registros.Add(novoRegistro);
-
-        contexto.Salvar();
+        // Grava o arquivo JSON uma única vez, mesmo em lotes grandes.
+        if (adicionouAlgum)
+            contexto.Salvar();
     }
 
     public bool Editar(Guid idSelecionado, TEntidade entidadeAtualizada)

@@ -10,6 +10,15 @@ namespace CorrigindoSimuladoWebApp.Modulos.Correcoes.Infraestrutura;
 public class LeitorDeGabaritoOmr : ILeitorDeGabarito
 {
     // ============================================================
+    // DEPURAÇÃO
+    //
+    // Quando habilitado, grava uma cópia da imagem com as marcações
+    // detectadas. Fica desligado por padrão para não pesar no lote.
+    // ============================================================
+
+    public bool SalvarImagemDebug { get; set; }
+
+    // ============================================================
     // TAMANHO PADRÃO DA FOLHA
     // ============================================================
 
@@ -190,10 +199,20 @@ public class LeitorDeGabaritoOmr : ILeitorDeGabarito
             resultado.LetrasGabarito =
                 Ler50Questoes(imagemCinza, imagemDebug);
 
-            // 6. Salvar a imagem de depuração.
-            Cv2.ImWrite(
-                "debug_gabarito_desenhado.jpg",
-                imagemDebug);
+            // 6. Salvar a imagem de depuração (opcional).
+            if (SalvarImagemDebug)
+            {
+                string nomeDebug = $"debug_gabarito_{Guid.NewGuid():N}.jpg";
+
+                try
+                {
+                    Cv2.ImWrite(nomeDebug, imagemDebug);
+                }
+                catch
+                {
+                    // Falha ao gravar a depuração não deve invalidar a leitura.
+                }
+            }
 
             resultado.Sucesso = true;
         }

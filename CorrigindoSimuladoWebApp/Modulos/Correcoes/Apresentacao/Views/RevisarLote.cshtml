@@ -1,0 +1,302 @@
+@using CorrigindoSimuladoWebApp.Modulos.Correcoes.Apresentacao
+@model RevisarLoteCorrecaoViewModel
+@{
+    Layout = "_Layout";
+    ViewBag.Titulo = "Revisar Gabaritos em Lote";
+
+    int totalComErro = Model.Linhas.Count(l => !string.IsNullOrWhiteSpace(l.MensagemErro));
+    int totalProntas = Model.Linhas.Count - totalComErro;
+}
+
+<div class="row justify-content-center my-3 my-md-4">
+    <div class="col-12 col-xxl-11">
+
+        <form asp-controller="Correcao" asp-action="SalvarLote" method="post" id="formRevisao">
+
+            <!-- Campos Ocultos (Hidden) -->
+            <input type="hidden" asp-for="ProvaId" />
+            <input type="hidden" asp-for="NomeProva" />
+            <input type="hidden" asp-for="QuantidadeQuestoes" />
+            <input type="hidden" asp-for="TotalEnviado" />
+
+            <!-- Card Principal -->
+            <div class="p-4 p-md-5 bg-white shadow-sm rounded-4 border-start border-5"
+                 style="border-color: #0f2d59 !important;">
+
+                <!-- Cabeçalho -->
+                <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 mb-4">
+                    <div>
+                        <h3 class="fw-bold mb-2 d-flex align-items-center flex-wrap gap-2"
+                            style="color: #0f2d59; letter-spacing: -0.5px;">
+                            <i class="bi bi-clipboard-check me-1"></i>Revisar Gabaritos
+
+                            <span class="badge fs-6 rounded-pill fw-normal"
+                                  style="background-color: #e3ebe3; color: #0f2d59;">
+                                @Model.TotalEnviado foto(s)
+                            </span>
+                        </h3>
+                        <p class="text-muted fs-6 mb-0">
+                            Prova <strong>@Model.NomeProva</strong> &middot; gabaritos com
+                            <strong>@Model.QuantidadeQuestoes letras</strong>.
+                            Ajuste o aluno ou as respostas quando necessário e salve.
+                        </p>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 align-content-start">
+                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis px-3 py-2">
+                            <i class="bi bi-check2-circle me-1"></i>@totalProntas pronta(s)
+                        </span>
+                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis px-3 py-2">
+                            <i class="bi bi-exclamation-triangle me-1"></i>@totalComErro para revisar
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Tabela de Revisão -->
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 46px;">#</th>
+                                <th style="min-width: 150px;">Foto</th>
+                                <th style="min-width: 220px;">Aluno</th>
+                                <th style="min-width: 200px;">Gabarito</th>
+                                <th style="min-width: 230px;">Situação</th>
+                                <th class="text-center" style="width: 90px;">Ignorar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Linhas.Count; i++)
+                            {
+                                LinhaLoteCorrecaoViewModel linha = Model.Linhas[i];
+                                bool temErro = !string.IsNullOrWhiteSpace(linha.MensagemErro);
+                                bool bloqueada = temErro &&
+                                    (linha.MensagemErro!.Contains("já possui") ||
+                                     linha.MensagemErro.Contains("mais de uma vez"));
+
+                                string classeBadge = bloqueada
+                                    ? "bg-danger-subtle text-danger-emphasis"
+                                    : temErro
+                                        ? "bg-warning-subtle text-warning-emphasis"
+                                        : "bg-success-subtle text-success-emphasis";
+
+                                string textoBadge = bloqueada
+                                    ? "Conflito"
+                                    : temErro
+                                        ? "Revisar"
+                                        : "Pronto";
+
+                                <tr data-linha class="@(temErro ? "table-warning" : "")">
+                                    <td class="fw-semibold">
+                                        @(i + 1)
+                                        <input type="hidden" name="Linhas[@i].NomeArquivo"
+                                               value="@linha.NomeArquivo" />
+                                    </td>
+
+                                    <td class="small text-truncate" style="max-width: 170px;"
+                                        title="@linha.NomeArquivo">
+                                        <i class="bi bi-image text-primary me-1"></i>@linha.NomeArquivo
+                                    </td>
+
+                                    <td>
+                                        <select name="Linhas[@i].AlunoId"
+                                                class="form-select form-select-sm aluno-linha">
+                                            <option value="">Selecione o aluno...</option>
+                                            @if (Model.AlunosDisponiveis != null)
+                                            {
+                                                foreach (SelecionarItemViewModel aluno in Model.AlunosDisponiveis)
+                                                {
+                                                    <option value="@aluno.Id"
+                                                            selected="@(linha.AlunoId == aluno.Id)">
+                                                        @aluno.Nome
+                                                    </option>
+                                                }
+                                            }
+                                        </select>
+                                    </td>
+
+                                    <td>
+                                        <input name="Linhas[@i].GabaritoAluno"
+                                               value="@linha.GabaritoAluno"
+                                               class="form-control form-control-sm font-monospace gabarito-lote"
+                                               style="letter-spacing: 1px; text-transform: uppercase;"
+                                               autocomplete="off" />
+                                        <span class="small text-danger d-block erro-gabarito"></span>
+                                    </td>
+
+                                    <td class="small">
+                                        <span class="badge rounded-pill @classeBadge situacao-badge">@textoBadge</span>
+
+                                        @if (temErro)
+                                        {
+                                            <div class="text-danger mt-1 motivo-linha">@linha.MensagemErro</div>
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(linha.NomeAluno))
+                                        {
+                                            <div class="text-muted mt-1">@linha.NomeAluno</div>
+                                        }
+                                    </td>
+
+                                    <td class="text-center">
+                                        <label class="form-check form-switch d-inline-flex align-items-center gap-1 mb-0">
+                                            <input class="form-check-input ignorar-linha" type="checkbox"
+                                                   name="Linhas[@i].Ignorar" value="true" />
+                                        </label>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Alerta Informativo -->
+                <div class="alert alert-light border d-flex align-items-start mt-4 mb-0 p-3 small">
+                    <i class="bi bi-info-circle-fill text-primary me-2 fs-5"></i>
+                    <div>
+                        As linhas marcadas como <strong>Ignorar</strong> não serão salvas.
+                        Se um aluno aparecer em duas fotos, mantenha apenas uma delas.
+                    </div>
+                </div>
+
+                <!-- Divisória -->
+                <hr class="my-4 text-muted" style="opacity: 0.15;">
+
+                <!-- Botões de Ação -->
+                <div class="d-grid gap-2 d-sm-flex justify-content-sm-end">
+
+                    <a asp-controller="Correcao" asp-action="LancarEmLote" asp-route-provaId="@Model.ProvaId"
+                       class="btn btn-lg bg-white shadow-sm rounded-pill px-4 text-nowrap order-2 order-sm-1"
+                       style="color: #0f2d59; border: 2px solid #0f2d59; transition: 0.2s;">
+                        <i class="bi bi-arrow-left me-2"></i>Enviar outras fotos
+                    </a>
+
+                    <button type="submit" id="btnSalvar"
+                            class="btn btn-lg text-white shadow-sm rounded-pill px-4 text-nowrap order-1 order-sm-2"
+                            style="background-color: #0f2d59; border: 2px solid #0f2d59; transition: 0.2s;">
+                        <i class="bi bi-check-lg fs-5 me-2"></i>Salvar Correções
+                    </button>
+
+                </div>
+
+            </div>
+        </form>
+
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const quantidadeQuestoes = @Model.QuantidadeQuestoes;
+        const formRevisao = document.getElementById('formRevisao');
+        const linhas = Array.from(document.querySelectorAll('tr[data-linha]'));
+
+        function validarLinha(linha) {
+            const ignorar = linha.querySelector('.ignorar-linha').checked;
+            const select = linha.querySelector('.aluno-linha');
+            const gabarito = linha.querySelector('.gabarito-lote');
+            const erroGabarito = linha.querySelector('.erro-gabarito');
+
+            linha.classList.toggle('opacity-50', ignorar);
+            erroGabarito.textContent = '';
+            gabarito.classList.remove('is-invalid');
+            select.classList.remove('is-invalid');
+
+            if (ignorar) {
+                linha.classList.remove('table-warning');
+                return true;
+            }
+
+            let valida = true;
+
+            if (!select.value) {
+                select.classList.add('is-invalid');
+                valida = false;
+            }
+
+            const limpo = (gabarito.value || '').replace(/\s+/g, '').toUpperCase();
+            let mensagem = '';
+
+            if (limpo.length !== quantidadeQuestoes) {
+                mensagem =
+                    `Informe exatamente ${quantidadeQuestoes} letras (atual: ${limpo.length}).`;
+            }
+            else if (limpo.includes('?')) {
+                mensagem = "Substitua os '?' pelas respostas corretas.";
+            }
+            else if (/[^A-E]/.test(limpo)) {
+                mensagem = 'Use apenas as letras A, B, C, D ou E.';
+            }
+
+            if (mensagem) {
+                erroGabarito.textContent = mensagem;
+                gabarito.classList.add('is-invalid');
+                valida = false;
+            }
+
+            return valida;
+        }
+
+        document.querySelectorAll('.gabarito-lote').forEach(input => {
+            input.addEventListener('input', () => {
+                input.value = input.value
+                    .toUpperCase()
+                    .replace(/[^A-E?\s]/g, '');
+            });
+        });
+
+        function limparMensagemServidor(linha) {
+            const motivo = linha.querySelector('.motivo-linha');
+
+            if (motivo) {
+                motivo.remove();
+            }
+
+            const badge = linha.querySelector('.situacao-badge');
+
+            if (badge) {
+                badge.className =
+                    'badge rounded-pill bg-secondary-subtle text-secondary-emphasis situacao-badge';
+                badge.textContent = 'Editado';
+            }
+
+            linha.classList.remove('table-warning');
+        }
+
+        for (const linha of linhas) {
+            const select = linha.querySelector('.aluno-linha');
+            const gabarito = linha.querySelector('.gabarito-lote');
+
+            if (select) {
+                select.addEventListener('change', () => limparMensagemServidor(linha));
+            }
+
+            if (gabarito) {
+                gabarito.addEventListener('input', () => limparMensagemServidor(linha));
+            }
+        }
+
+        document.querySelectorAll('.ignorar-linha').forEach(checkbox => {
+            checkbox.addEventListener('change', () => {
+                const linha = checkbox.closest('tr[data-linha]');
+                validarLinha(linha);
+            });
+        });
+
+        formRevisao.addEventListener('submit', event => {
+            let primeiroInvalido = null;
+
+            for (const linha of linhas) {
+                const valida = validarLinha(linha);
+
+                if (!valida && primeiroInvalido === null) {
+                    primeiroInvalido = linha;
+                }
+            }
+
+            if (primeiroInvalido !== null) {
+                event.preventDefault();
+                primeiroInvalido.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+    </script>
+}

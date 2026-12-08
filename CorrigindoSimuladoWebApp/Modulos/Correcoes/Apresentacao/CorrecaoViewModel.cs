@@ -27,6 +27,49 @@ public record CadastrarCorrecaoViewModel(
     List<SelecionarItemViewModel>? AlunosDisponiveis
 );
 
+// ============================================================
+// ENVIO EM LOTE (várias fotos de gabarito por vez)
+// ============================================================
+
+public sealed class LancarLoteCorrecaoViewModel
+{
+    public Guid ProvaId { get; set; }
+    public string? NomeProva { get; set; }
+    public int QuantidadeQuestoes { get; set; }
+    public int LimiteArquivos { get; set; }
+}
+
+public sealed class LinhaLoteCorrecaoViewModel
+{
+    public string? NomeArquivo { get; set; }
+    public string? NomeAluno { get; set; }
+    public Guid? AlunoId { get; set; }
+    public string? GabaritoAluno { get; set; }
+    public string? MensagemErro { get; set; }
+    public bool Ignorar { get; set; }
+    public bool Salva { get; set; }
+}
+
+public sealed class RevisarLoteCorrecaoViewModel
+{
+    public Guid ProvaId { get; set; }
+    public string? NomeProva { get; set; }
+    public int QuantidadeQuestoes { get; set; }
+    public int TotalEnviado { get; set; }
+    public List<SelecionarItemViewModel>? AlunosDisponiveis { get; set; }
+    public List<LinhaLoteCorrecaoViewModel> Linhas { get; set; } = new();
+}
+
+public sealed class ResultadoLoteCorrecaoViewModel
+{
+    public Guid ProvaId { get; set; }
+    public string? NomeProva { get; set; }
+    public int TotalEnviado { get; set; }
+    public int TotalSalvo { get; set; }
+    public int TotalIgnorado { get; set; }
+    public List<LinhaLoteCorrecaoViewModel> Rejeitadas { get; set; } = new();
+}
+
 // ViewModel que representa cada linha da tabela de detalhes
 public record DetalheQuestaoViewModel(
     int NumeroQuestao,

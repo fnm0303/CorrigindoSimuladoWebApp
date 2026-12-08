@@ -10,7 +10,7 @@
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
 
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true"/>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     
     <title>@ViewBag.Titulo | Correção Inteligente</title>
 
@@ -19,14 +19,16 @@
         .logo-responsive {
             width: 100%;
             height: auto;
-            max-width: 170px; /* Tamanho ideal para CELULAR (cabe ao lado do botão menu) */
+            max-width: 170px;
+            /* Tamanho ideal para CELULAR (cabe ao lado do botão menu) */
             display: block;
         }
 
         /* Quando a tela for de COMPUTADOR/TABLET (acima de 768px) */
         @@media (min-width: 768px) {
             .logo-responsive {
-                max-width: 400px; /* Volta ao tamanho original no PC */
+                max-width: 400px;
+                /* Volta ao tamanho original no PC */
             }
         }
     </style>
@@ -39,7 +41,8 @@
             <!-- Lado Esquerdo: Botão Hamburguer + Logo -->
             <div class="d-flex align-items-center gap-2">
                 <!-- Botão do Menu (Aparece Apenas no Celular) -->
-                <button class="navbar-toggler border-0 p-1 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
+                <button class="navbar-toggler border-0 p-1 d-md-none" type="button" data-bs-toggle="offcanvas"
+                        data-bs-target="#menuLateral" aria-controls="menuLateral">
                     <span class="navbar-toggler-icon"></span>
                 </button>
 
@@ -51,7 +54,7 @@
 
             <!-- Lado Direito: Versão (Escondida em telas muito pequenas para não encavalar) -->
             <span class="navbar-text fw-semibold text-secondary fs-6 d-none d-sm-block text-nowrap ms-2">
-                versão 2.0
+                versão 3.0
             </span>
         </div>
     </nav>
@@ -59,33 +62,38 @@
     <div class="d-flex" style="min-height: calc(100vh - 54px);">
         
         <!-- Menu Lateral Esquerdo -->
-        <aside class="offcanvas-md offcanvas-start bg-white text-dark shadow-sm d-flex flex-column" 
-               tabindex="-1" id="menuLateral" 
-               style="width: 210px; min-width: 210px;">
+        <aside class="offcanvas-md offcanvas-start bg-white text-dark shadow-sm d-flex flex-column" tabindex="-1"
+               id="menuLateral" style="width: 210px; min-width: 210px;">
             
             <!-- Cabeçalho do Menu (Aparece SÓ no celular para ter o botão de fechar o menu) -->
             <div class="offcanvas-header d-md-none pb-0 border-bottom">
                 <h5 class="offcanvas-title fw-bold" style="color: #0f2d59;">Menu</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#menuLateral" aria-label="Fechar"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#menuLateral"
+                        aria-label="Fechar"></button>
             </div>
 
             <!-- Corpo do Menu -->
             <div class="offcanvas-body d-flex flex-column p-3 h-100">
                 <ul class="nav nav-pills flex-column mb-auto w-100">
                     <li class="nav-item">
-                        <a class="nav-link mb-2" style="color: #0f2d59; background-color: rgb(157, 238, 157);" asp-controller="Home" asp-action="Index">Início</a>
+                        <a class="nav-link mb-2" style="color: #0f2d59; background-color: rgb(157, 238, 157);"
+                           asp-controller="Home" asp-action="Index">Início</a>
                     </li>
                     <li>
-                        <a class="nav-link mb-2 btn-menu-hover" asp-controller="Turma" asp-action="IndexTurmas">Turmas</a>
+                        <a class="nav-link mb-2 btn-menu-hover" asp-controller="Turma"
+                           asp-action="IndexTurmas">Turmas</a>
                     </li>
                     <li>
-                        <a class="nav-link mb-2 btn-menu-hover" asp-controller="Aluno" asp-action="IndexAlunos">Alunos</a>
+                        <a class="nav-link mb-2 btn-menu-hover" asp-controller="Aluno"
+                           asp-action="IndexAlunos">Alunos</a>
                     </li>
                     <li>
-                        <a class="nav-link mb-2 btn-menu-hover" asp-controller="Prova" asp-action="IndexProvas">Provas</a>
+                        <a class="nav-link mb-2 btn-menu-hover" asp-controller="Prova"
+                           asp-action="IndexProvas">Provas</a>
                     </li>
                     <li>
-                        <a class="nav-link mb-2 btn-menu-hover" asp-controller="Correcao" asp-action="IndexCorrecoes">Correção</a>
+                        <a class="nav-link mb-2 btn-menu-hover" asp-controller="Correcao"
+                           asp-action="IndexCorrecoes">Correção</a>
                     </li>
                 </ul>
 
@@ -95,20 +103,41 @@
             </div>
         </aside>
 
-    <main class="container-fluid py-4 w-100 overflow-hidden">
-        <header class="mb-4">
-            <h1 class="display-6 fw-bold mb-3" style="color: #0f2d59; letter-spacing: -0.5px;">@ViewBag.Titulo</h1>
-        </header>
+        <main class="container-fluid py-4 w-100 overflow-hidden">
+            <header class="mb-4">
+                <h1 class="display-6 fw-bold mb-3" style="color: #0f2d59; letter-spacing: -0.5px;">@ViewBag.Titulo</h1>
+            </header>
 
-        @RenderBody()
-    </main>
+            @{
+                string? mensagemSucesso = TempData["Sucesso"] as string;
+                string? mensagemErro = TempData["Erro"] as string;
+            }
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
-            integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
-            crossorigin="anonymous"></script>
+            @if (!string.IsNullOrWhiteSpace(mensagemSucesso))
+            {
+                <div class="alert alert-success alert-dismissible fade show shadow-sm rounded-3" role="alert">
+                    <i class="bi bi-check-circle-fill me-2"></i>@mensagemSucesso
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+                </div>
+            }
 
-    @await RenderSectionAsync("Scripts", required: false)
+            @if (!string.IsNullOrWhiteSpace(mensagemErro))
+            {
+                <div class="alert alert-danger alert-dismissible fade show shadow-sm rounded-3" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>@mensagemErro
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+                </div>
+            }
 
-</body>
+            @RenderBody()
+        </main>
+
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+                integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+                crossorigin="anonymous"></script>
+
+        @await RenderSectionAsync("Scripts", required: false)
+
+    </body>
 
 </html>

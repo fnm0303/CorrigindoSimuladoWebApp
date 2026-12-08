@@ -1,0 +1,154 @@
+@using CorrigindoSimuladoWebApp.Modulos.Correcoes.Apresentacao
+@model ResultadoLoteCorrecaoViewModel
+@{
+    Layout = "_Layout";
+    ViewBag.Titulo = "Resultado do Lote";
+}
+
+<div class="row justify-content-center my-3 my-md-4">
+    <div class="col-12 col-lg-10 col-xxl-9">
+
+        <!-- Card Principal -->
+        <div class="p-4 p-md-5 bg-white shadow-sm rounded-4 border-start border-5"
+             style="border-color: #0f2d59 !important;">
+
+            <!-- Cabeçalho -->
+            <div class="mb-4">
+                <h3 class="fw-bold mb-2 d-flex align-items-center flex-wrap gap-2"
+                    style="color: #0f2d59; letter-spacing: -0.5px;">
+                    <i class="bi bi-clipboard-data me-1"></i>Resultado do Lote
+
+                    <span class="badge fs-6 rounded-pill fw-normal"
+                          style="background-color: #e3ebe3; color: #0f2d59;">
+                        @Model.NomeProva
+                    </span>
+                </h3>
+                <p class="text-muted fs-6 mb-0">
+                    Foram enviadas <strong>@Model.TotalEnviado</strong> foto(s) neste lote.
+                </p>
+            </div>
+
+            <!-- Resumo -->
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-sm-4">
+                    <div class="border rounded-4 bg-light p-3 h-100">
+                        <div class="text-muted small">Salvas</div>
+                        <div class="fs-3 fw-bold text-success">@Model.TotalSalvo</div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-4">
+                    <div class="border rounded-4 bg-light p-3 h-100">
+                        <div class="text-muted small">Rejeitadas</div>
+                        <div class="fs-3 fw-bold text-danger">@Model.Rejeitadas.Count</div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-4">
+                    <div class="border rounded-4 bg-light p-3 h-100">
+                        <div class="text-muted small">Ignoradas</div>
+                        <div class="fs-3 fw-bold" style="color: #0f2d59;">@Model.TotalIgnorado</div>
+                    </div>
+                </div>
+            </div>
+
+            @if (Model.TotalSalvo > 0)
+            {
+                <div class="alert alert-success d-flex align-items-center" role="alert">
+                    <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+                    <div>
+                        <strong>@Model.TotalSalvo correção(ões)</strong> salva(s) com sucesso
+                        para a prova <strong>@Model.NomeProva</strong>.
+                    </div>
+                </div>
+            }
+
+            @if (Model.TotalSalvo == 0 && Model.Rejeitadas.Count == 0 && Model.TotalIgnorado == 0)
+            {
+                <div class="alert alert-warning d-flex align-items-center" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+                    <div>Nenhuma correção foi salva neste lote.</div>
+                </div>
+            }
+
+            @if (Model.TotalIgnorado > 0)
+            {
+                <div class="alert alert-light border d-flex align-items-center small" role="alert">
+                    <i class="bi bi-slash-circle me-2 fs-5 text-secondary"></i>
+                    <div>@Model.TotalIgnorado linha(s) foi(ram) ignorada(s) e não salva(s).</div>
+                </div>
+            }
+
+            @if (Model.Rejeitadas.Count > 0)
+            {
+                <div class="alert alert-warning d-flex align-items-start" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+                    <div>
+                        As linhas abaixo <strong>não foram salvas</strong>. Corrija o motivo indicado
+                        e envie novamente.
+                    </div>
+                </div>
+
+                <div class="table-responsive mb-4">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 46px;">#</th>
+                                <th style="min-width: 150px;">Foto</th>
+                                <th style="min-width: 180px;">Aluno</th>
+                                <th style="min-width: 170px;">Gabarito</th>
+                                <th style="min-width: 230px;">Motivo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Rejeitadas.Count; i++)
+                            {
+                                LinhaLoteCorrecaoViewModel linha = Model.Rejeitadas[i];
+
+                                <tr>
+                                    <td class="fw-semibold">@(i + 1)</td>
+                                    <td class="small text-truncate" style="max-width: 170px;"
+                                        title="@linha.NomeArquivo">
+                                        <i class="bi bi-image text-primary me-1"></i>@linha.NomeArquivo
+                                    </td>
+                                    <td class="small">
+                                        @(string.IsNullOrWhiteSpace(linha.NomeAluno)
+                                            ? "—"
+                                            : linha.NomeAluno)
+                                    </td>
+                                    <td class="small font-monospace text-truncate" style="max-width: 170px;"
+                                        title="@linha.GabaritoAluno">
+                                        @(string.IsNullOrWhiteSpace(linha.GabaritoAluno)
+                                            ? "—"
+                                            : linha.GabaritoAluno)
+                                    </td>
+                                    <td class="small text-danger">@linha.MensagemErro</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <!-- Divisória -->
+            <hr class="my-4 text-muted" style="opacity: 0.15;">
+
+            <!-- Botões de Ação -->
+            <div class="d-grid gap-2 d-sm-flex justify-content-sm-end">
+
+                <a asp-controller="Correcao" asp-action="LancarEmLote" asp-route-provaId="@Model.ProvaId"
+                   class="btn btn-lg bg-white shadow-sm rounded-pill px-4 text-nowrap order-2 order-sm-1"
+                   style="color: #0f2d59; border: 2px solid #0f2d59; transition: 0.2s;">
+                    <i class="bi bi-images me-2"></i>Lançar outro lote
+                </a>
+
+                <a asp-controller="Correcao" asp-action="Listar" asp-route-provaId="@Model.ProvaId"
+                   class="btn btn-lg text-white shadow-sm rounded-pill px-4 text-nowrap order-1 order-sm-2"
+                   style="background-color: #0f2d59; border: 2px solid #0f2d59; transition: 0.2s;">
+                    <i class="bi bi-list-ul fs-5 me-2"></i>Ir para a listagem
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+</div>
