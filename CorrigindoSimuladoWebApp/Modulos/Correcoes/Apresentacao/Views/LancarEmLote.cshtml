@@ -1,0 +1,345 @@
+@using CorrigindoSimuladoWebApp.Modulos.Correcoes.Apresentacao
+@model LancarLoteCorrecaoViewModel
+@{
+    Layout = "_Layout";
+    ViewBag.Titulo = "Lançar Gabaritos em Lote";
+}
+
+<div class="row justify-content-center my-3 my-md-4">
+    <div class="col-12 col-lg-9 col-xl-8">
+
+        <form asp-controller="Correcao" asp-action="ProcessarLoteOmr" method="post"
+              enctype="multipart/form-data" id="formLote">
+
+            <!-- Campos Ocultos (Hidden) -->
+            <input type="hidden" asp-for="ProvaId" />
+            <input type="hidden" asp-for="NomeProva" />
+            <input type="hidden" asp-for="QuantidadeQuestoes" />
+
+            <!-- Card Principal -->
+            <div class="p-4 p-md-5 bg-white shadow-sm rounded-4 border-start border-5"
+                 style="border-color: #0f2d59 !important;">
+
+                <!-- Cabeçalho -->
+                <div class="mb-4">
+                    <h3 class="fw-bold mb-2 d-flex align-items-center flex-wrap gap-2"
+                        style="color: #0f2d59; letter-spacing: -0.5px;">
+                        <i class="bi bi-images me-1"></i>Lançar Gabaritos em Lote
+
+                        <span class="badge fs-6 rounded-pill fw-normal"
+                              style="background-color: #e3ebe3; color: #0f2d59;">
+                            Até @Model.LimiteArquivos fotos
+                        </span>
+                    </h3>
+                    <p class="text-muted fs-6 mb-0">
+                        Selecione várias fotos de gabaritos preenchidos. O sistema lê a matrícula e as
+                        respostas de cada imagem e mostra uma tela de revisão antes de salvar.
+                    </p>
+                </div>
+
+                <!-- Prova Selecionada (Apenas leitura) -->
+                <div class="mb-4">
+                    <label class="form-label fw-semibold" style="color: #0f2d59;">Prova Selecionada</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0">
+                            <i class="bi bi-file-text text-muted"></i>
+                        </span>
+                        <input type="text" class="form-control form-control-lg bg-light border-start-0 ps-0"
+                               value="@Model.NomeProva (@Model.QuantidadeQuestoes questões)" readonly />
+                    </div>
+                </div>
+
+                <!-- Área de Seleção de Arquivos -->
+                <label for="imagensInput"
+                       class="w-100 d-flex flex-column align-items-center justify-content-center text-center
+                              border border-2 rounded-4 bg-light p-4 p-md-5 mb-3"
+                       style="border-style: dashed !important; border-color: #b6c6d8 !important; cursor: pointer;">
+
+                    <i class="bi bi-cloud-arrow-up fs-1 mb-2" style="color: #0f2d59;"></i>
+                    <span class="fw-semibold" style="color: #0f2d59;">Clique para escolher as fotos</span>
+                    <span class="text-muted small mt-1">
+                        JPG, PNG, BMP ou WEBP &middot; até @Model.LimiteArquivos imagens &middot; 10 MB por foto
+                    </span>
+
+                    <input type="file" id="imagensInput" name="imagens" class="d-none"
+                           accept="image/*" multiple />
+                </label>
+
+                <!-- Aviso de validação do navegador -->
+                <div id="mensagemArquivos" class="alert alert-warning d-none py-2 px-3 small" role="alert"></div>
+
+                <!-- Lista de Arquivos Escolhidos -->
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-semibold small" style="color: #0f2d59;">Fotos selecionadas</span>
+                    <span id="contadorArquivos" class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">
+                        0 / @Model.LimiteArquivos
+                    </span>
+                </div>
+
+                <div id="listaArquivos" class="d-flex flex-column gap-2 mb-4">
+                    <p class="text-muted small mb-0" id="listaVazia">Nenhuma foto selecionada ainda.</p>
+                </div>
+
+                <!-- Alerta Informativo -->
+                <div class="alert alert-light border d-flex align-items-start mt-3 mb-4 p-3 small">
+                    <i class="bi bi-info-circle-fill text-primary me-2 fs-5"></i>
+                    <div>
+                        O gabarito deve ter exatamente <strong>@Model.QuantidadeQuestoes letras</strong>.
+                        Questões marcadas com <strong>?</strong> poderão ser corrigidas na tela de revisão.
+                        As fotos são reduzidas automaticamente no navegador antes do envio.
+                    </div>
+                </div>
+
+                <!-- Divisória -->
+                <hr class="my-4 text-muted" style="opacity: 0.15;">
+
+                <!-- Botões de Ação -->
+                <div class="d-grid gap-2 d-sm-flex justify-content-sm-end">
+
+                    <a asp-controller="Correcao" asp-action="Listar" asp-route-provaId="@Model.ProvaId"
+                       class="btn btn-lg bg-white shadow-sm rounded-pill px-4 text-nowrap order-2 order-sm-1"
+                       style="color: #0f2d59; border: 2px solid #0f2d59; transition: 0.2s;">
+                        <i class="bi bi-arrow-left me-2"></i>Voltar
+                    </a>
+
+                    <button type="submit" id="btnProcessar"
+                            class="btn btn-lg text-white shadow-sm rounded-pill px-4 text-nowrap order-1 order-sm-2"
+                            style="background-color: #0f2d59; border: 2px solid #0f2d59; transition: 0.2s;" disabled>
+                        <i class="bi bi-magic me-2"></i>Processar Imagens
+                    </button>
+
+                </div>
+
+            </div>
+        </form>
+
+    </div>
+</div>
+
+<!-- Overlay de Processamento -->
+<div id="overlayProcessamento"
+     class="d-none d-flex position-fixed top-0 start-0 w-100 h-100 align-items-center justify-content-center"
+     style="background-color: rgba(15, 45, 89, 0.55); z-index: 1080;">
+    <div class="bg-white rounded-4 shadow-lg p-4 p-md-5 text-center" style="max-width: 440px;">
+        <div class="spinner-border mb-3" role="status" style="color: #0f2d59;"></div>
+        <h5 class="fw-bold" style="color: #0f2d59;">Processando gabaritos...</h5>
+        <p class="text-muted small mb-0" id="overlayTexto">
+            Otimizando e lendo as imagens. Isso pode levar alguns minutos — não feche esta página.
+        </p>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const limiteArquivos = @Model.LimiteArquivos;
+        const tamanhoMaximoBytes = 10 * 1024 * 1024;
+
+        const form = document.getElementById('formLote');
+        const input = document.getElementById('imagensInput');
+        const lista = document.getElementById('listaArquivos');
+        const listaVazia = document.getElementById('listaVazia');
+        const contador = document.getElementById('contadorArquivos');
+        const botaoProcessar = document.getElementById('btnProcessar');
+        const mensagemArquivos = document.getElementById('mensagemArquivos');
+        const overlay = document.getElementById('overlayProcessamento');
+        const overlayTexto = document.getElementById('overlayTexto');
+
+        let arquivos = [];
+        let enviando = false;
+
+        function formatarTamanho(bytes) {
+            if (bytes >= 1024 * 1024) {
+                return (bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
+            }
+
+            return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+        }
+
+        function mostrarMensagem(texto) {
+            mensagemArquivos.textContent = texto;
+            mensagemArquivos.classList.remove('d-none');
+
+            window.clearTimeout(mostrarMensagem.timer);
+            mostrarMensagem.timer = window.setTimeout(() => {
+                mensagemArquivos.classList.add('d-none');
+            }, 6000);
+        }
+
+        function atualizarLista() {
+            lista.innerHTML = '';
+
+            if (arquivos.length === 0) {
+                lista.appendChild(listaVazia);
+                listaVazia.classList.remove('d-none');
+            }
+
+            arquivos.forEach((arquivo, indice) => {
+                const item = document.createElement('div');
+                item.className =
+                    'd-flex align-items-center justify-content-between gap-2 ' +
+                    'bg-light border rounded-3 px-3 py-2';
+
+                const info = document.createElement('div');
+                info.className = 'd-flex align-items-center gap-2 overflow-hidden';
+
+                const icone = document.createElement('i');
+                icone.className = 'bi bi-image text-primary';
+
+                const nome = document.createElement('span');
+                nome.className = 'text-truncate small fw-semibold';
+                nome.textContent = arquivo.name;
+                nome.title = arquivo.name;
+
+                const tamanho = document.createElement('span');
+                tamanho.className = 'badge rounded-pill bg-secondary-subtle text-secondary-emphasis text-nowrap';
+                tamanho.textContent = formatarTamanho(arquivo.size);
+
+                const remover = document.createElement('button');
+                remover.type = 'button';
+                remover.className = 'btn btn-sm btn-outline-danger rounded-pill text-nowrap';
+                remover.innerHTML = '<i class="bi bi-x-lg"></i>';
+                remover.title = 'Remover foto';
+                remover.addEventListener('click', () => {
+                    arquivos.splice(indice, 1);
+                    atualizarLista();
+                });
+
+                info.appendChild(icone);
+                info.appendChild(nome);
+                info.appendChild(tamanho);
+
+                item.appendChild(info);
+                item.appendChild(remover);
+                lista.appendChild(item);
+            });
+
+            contador.textContent = `${arquivos.length} / ${limiteArquivos}`;
+            botaoProcessar.disabled = arquivos.length === 0;
+        }
+
+        input.addEventListener('change', () => {
+            const selecionados = Array.from(input.files || []);
+            input.value = '';
+
+            for (const arquivo of selecionados) {
+                if (!arquivo.type.startsWith('image/')) {
+                    mostrarMensagem(`"${arquivo.name}" não é uma imagem e foi ignorado.`);
+                    continue;
+                }
+
+                if (arquivo.size > tamanhoMaximoBytes) {
+                    mostrarMensagem(`"${arquivo.name}" ultrapassa 10 MB e foi ignorado.`);
+                    continue;
+                }
+
+                if (arquivos.length >= limiteArquivos) {
+                    mostrarMensagem(`Limite de ${limiteArquivos} imagens por envio atingido.`);
+                    break;
+                }
+
+                const jaExiste = arquivos.some(a =>
+                    a.name === arquivo.name &&
+                    a.size === arquivo.size &&
+                    a.lastModified === arquivo.lastModified);
+
+                if (jaExiste) {
+                    mostrarMensagem(`"${arquivo.name}" já foi adicionado.`);
+                    continue;
+                }
+
+                arquivos.push(arquivo);
+            }
+
+            atualizarLista();
+        });
+
+        async function comprimirImagem(arquivo) {
+            if (typeof createImageBitmap !== 'function') {
+                return arquivo;
+            }
+
+            try {
+                const bitmap = await createImageBitmap(arquivo, { imageOrientation: 'from-image' });
+                const ladoMaior = Math.max(bitmap.width, bitmap.height);
+                const escala = Math.min(1, 1800 / ladoMaior);
+
+                if (escala === 1 && arquivo.size <= 1.5 * 1024 * 1024) {
+                    bitmap.close();
+                    return arquivo;
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(bitmap.width * escala);
+                canvas.height = Math.round(bitmap.height * escala);
+
+                const contexto = canvas.getContext('2d');
+                contexto.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                bitmap.close();
+
+                const blob = await new Promise(resolver =>
+                    canvas.toBlob(resolver, 'image/jpeg', 0.85));
+
+                if (!blob || blob.size >= arquivo.size) {
+                    return arquivo;
+                }
+
+                const nomeBase = arquivo.name.replace(/\.[^.]+$/, '');
+                return new File([blob], `${nomeBase}.jpg`, { type: 'image/jpeg' });
+            }
+            catch {
+                // Se o navegador não conseguir otimizar, envia o original.
+                return arquivo;
+            }
+        }
+
+        form.addEventListener('submit', async (evento) => {
+            if (enviando) {
+                evento.preventDefault();
+                return;
+            }
+
+            if (arquivos.length === 0) {
+                evento.preventDefault();
+                mostrarMensagem('Selecione ao menos uma foto de gabarito.');
+                return;
+            }
+
+            evento.preventDefault();
+
+            enviando = true;
+            botaoProcessar.disabled = true;
+            overlay.classList.remove('d-none');
+
+            const otimizados = [];
+
+            for (let i = 0; i < arquivos.length; i++) {
+                overlayTexto.textContent =
+                    `Otimizando imagem ${i + 1} de ${arquivos.length}...`;
+
+                otimizados.push(await comprimirImagem(arquivos[i]));
+            }
+
+            overlayTexto.textContent =
+                `Lendo ${otimizados.length} gabarito(s). Isso pode levar alguns minutos — não feche esta página.`;
+
+            try {
+                const transferencia = new DataTransfer();
+                otimizados.forEach(arquivo => transferencia.items.add(arquivo));
+                input.files = transferencia.files;
+            }
+            catch {
+                overlay.classList.add('d-none');
+                enviando = false;
+                botaoProcessar.disabled = false;
+                mostrarMensagem(
+                    'Seu navegador não conseguiu montar o envio em lote. ' +
+                    'Atualize o navegador ou envie as fotos aos poucos.');
+                return;
+            }
+
+            form.submit();
+        });
+
+        atualizarLista();
+    </script>
+}

@@ -81,10 +81,7 @@ public sealed class CorrecaoController : Controller
             return RedirectToAction("SelecionarProva");
 
         // 2. Filtra os alunos que pertencem SOMENTE à turma vinculada a esta prova
-        List<SelecionarItemViewModel> alunosDaTurma = repositorioAluno.SelecionarTodos()
-            .Where(a => a.Turma.Id == prova.Turma.Id)
-            .Select(a => new SelecionarItemViewModel(a.Id, a.Nome))
-            .ToList();
+        List<SelecionarItemViewModel> alunosDaTurma = ObterAlunosDaTurma(prova);
 
         // 3. Monta a ViewModel
         CadastrarCorrecaoViewModel viewModel = new(
@@ -119,15 +116,7 @@ public sealed class CorrecaoController : Controller
         // Impede duas correções para o mesmo aluno na mesma prova
         // ============================================================
 
-        bool alunoJaFezAProva =
-            repositorioCorrecao
-                .SelecionarTodos()
-                .Any(c =>
-                    c.Prova.Id == provaSelecionada.Id &&
-                    c.Aluno.Id == alunoSelecionado.Id
-                );
-
-        if (alunoJaFezAProva)
+        if (AlunoJaCorrigido(provaSelecionada.Id, alunoSelecionado.Id))
         {
             ModelState.AddModelError(
                 nameof(viewModel.AlunoId),
@@ -137,49 +126,19 @@ public sealed class CorrecaoController : Controller
 
 
         // ============================================================
-        // VALIDAÇÃO 2
-        // Quantidade de respostas
+        // VALIDAÇÕES 2 e 3
+        // Quantidade de respostas e marcações ambíguas do OMR
         // ============================================================
 
-        if (!string.IsNullOrWhiteSpace(viewModel.GabaritoAluno))
-        {
-            string gabaritoLimpo =
-                viewModel.GabaritoAluno
-                    .Replace(" ", "")
-                    .Trim();
-
-            if (gabaritoLimpo.Length !=
-                provaSelecionada.QuantidadeQuestoes)
-            {
-                ModelState.AddModelError(
-                    nameof(viewModel.GabaritoAluno),
-                    $"O gabarito deve conter exatamente " +
-                    $"{provaSelecionada.QuantidadeQuestoes} letras. " +
-                    $"Você digitou {gabaritoLimpo.Length}."
-                );
-            }
-        }
-        else
+        if (!TentarValidarGabarito(
+                provaSelecionada,
+                viewModel.GabaritoAluno,
+                out _,
+                out string? erroGabarito))
         {
             ModelState.AddModelError(
                 nameof(viewModel.GabaritoAluno),
-                "O gabarito do aluno não foi informado."
-            );
-        }
-
-
-        // ============================================================
-        // VALIDAÇÃO 3
-        // OMR encontrou alguma questão ambígua?
-        // ============================================================
-
-        if (!string.IsNullOrWhiteSpace(viewModel.GabaritoAluno) &&
-            viewModel.GabaritoAluno.Contains('?'))
-        {
-            ModelState.AddModelError(
-                nameof(viewModel.GabaritoAluno),
-                "O leitor não conseguiu identificar com segurança " +
-                "uma ou mais respostas. Revise as questões marcadas com '?'."
+                erroGabarito!
             );
         }
 
@@ -192,17 +151,7 @@ public sealed class CorrecaoController : Controller
         {
             viewModel = viewModel with
             {
-                AlunosDisponiveis =
-                    repositorioAluno
-                        .SelecionarTodos()
-                        .Where(a =>
-                            a.Turma.Id ==
-                            provaSelecionada.Turma.Id)
-                        .Select(a =>
-                            new SelecionarItemViewModel(
-                                a.Id,
-                                a.Nome))
-                        .ToList()
+                AlunosDisponiveis = ObterAlunosDaTurma(provaSelecionada)
             };
 
             // IMPORTANTE:
@@ -359,22 +308,21 @@ public sealed class CorrecaoController : Controller
             return RedirectToAction("Cadastrar", new { provaId = provaId });
         }
 
-        // 3. Busca o Aluno pela matrícula que o OMR leu 
+        // 3. Busca o Aluno pela matrícula que o OMR leu (somente na turma da prova)
         Aluno? alunoEncontrado = null;
 
         // Tenta converter a string (ex: "1234567") para int de forma segura
         if (int.TryParse(resultado.NumeroMatricula, out int matriculaLida))
         {
-            // Agora compara int com int
+            // Agora compara int com int, restringindo à turma da prova
             alunoEncontrado = repositorioAluno.SelecionarTodos()
-                .FirstOrDefault(a => a.NumeroDeMatricula == matriculaLida);
+                .FirstOrDefault(a =>
+                    a.NumeroDeMatricula == matriculaLida &&
+                    a.Turma.Id == provaSelecionada.Turma.Id);
         }
 
         // 4. Recarrega os alunos da turma para preencher o <select>
-        List<SelecionarItemViewModel> alunosDaTurma = repositorioAluno.SelecionarTodos()
-            .Where(a => a.Turma.Id == provaSelecionada.Turma.Id)
-            .Select(a => new SelecionarItemViewModel(a.Id, a.Nome))
-            .ToList();
+        List<SelecionarItemViewModel> alunosDaTurma = ObterAlunosDaTurma(provaSelecionada);
 
         // 5. Monta a ViewModel com os dados REAIS lidos do gabarito
         var viewModel = new CadastrarCorrecaoViewModel(
@@ -388,6 +336,421 @@ public sealed class CorrecaoController : Controller
 
         // Devolve a mesma View de cadastro, mas agora com os campos preenchidos
         return View("/Modulos/Correcoes/Apresentacao/Views/Cadastrar.cshtml", viewModel);
+    }
+
+    // ============================================================
+    // ENVIO EM LOTE
+    // ============================================================
+
+    [HttpGet]
+    public ActionResult LancarEmLote(Guid provaId)
+    {
+        Prova? prova = repositorioProva.SelecionarPorId(provaId);
+
+        if (prova == null)
+            return RedirectToAction(nameof(SelecionarProva));
+
+        LancarLoteCorrecaoViewModel viewModel = new()
+        {
+            ProvaId = prova.Id,
+            NomeProva = prova.Nome,
+            QuantidadeQuestoes = prova.QuantidadeQuestoes,
+            LimiteArquivos = LimitesCorrecao.MaximoGabaritosPorLote
+        };
+
+        return View("/Modulos/Correcoes/Apresentacao/Views/LancarEmLote.cshtml", viewModel);
+    }
+
+    [HttpPost]
+    [RequestSizeLimit(LimitesCorrecao.TamanhoMaximoLoteBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LimitesCorrecao.TamanhoMaximoLoteBytes)]
+    public async Task<ActionResult> ProcessarLoteOmr(
+        Guid provaId,
+        List<IFormFile>? imagens,
+        [FromServices] ILeitorDeGabarito leitorOmr)
+    {
+        Prova? prova = repositorioProva.SelecionarPorId(provaId);
+
+        if (prova == null)
+            return NotFound();
+
+        if (imagens == null || imagens.Count == 0)
+        {
+            TempData["Erro"] = "Selecione ao menos uma imagem de gabarito.";
+            return RedirectToAction(nameof(LancarEmLote), new { provaId = prova.Id });
+        }
+
+        if (imagens.Count > LimitesCorrecao.MaximoGabaritosPorLote)
+        {
+            TempData["Erro"] =
+                $"Envie no máximo {LimitesCorrecao.MaximoGabaritosPorLote} imagens por vez. " +
+                $"Você selecionou {imagens.Count}.";
+
+            return RedirectToAction(nameof(LancarEmLote), new { provaId = prova.Id });
+        }
+
+        List<SelecionarItemViewModel> alunosDaTurma = ObterAlunosDaTurma(prova);
+
+        // A leitura dos IFormFile é serializada (eles compartilham o mesmo
+        // buffer da requisição), mas o processamento OMR roda em paralelo.
+        object travaLeitura = new();
+        LinhaLoteCorrecaoViewModel[] linhas = new LinhaLoteCorrecaoViewModel[imagens.Count];
+
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, imagens.Count),
+            new ParallelOptions
+            {
+                MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4)
+            },
+            async (indice, _) =>
+            {
+                linhas[indice] = await ProcessarImagemDoLoteAsync(
+                    imagens[indice],
+                    prova,
+                    leitorOmr,
+                    travaLeitura);
+            });
+
+        // Duplicidades dentro do próprio lote e correções já existentes.
+        HashSet<Guid> alunosVistos = new();
+
+        foreach (LinhaLoteCorrecaoViewModel linha in linhas)
+        {
+            if (linha.AlunoId is not Guid alunoId)
+                continue;
+
+            if (!alunosVistos.Add(alunoId))
+            {
+                AdicionarErro(linha, "Este aluno aparece mais de uma vez no lote.");
+                continue;
+            }
+
+            if (AlunoJaCorrigido(prova.Id, alunoId))
+            {
+                AdicionarErro(linha, "Este aluno já possui uma correção registrada para esta prova.");
+            }
+        }
+
+        RevisarLoteCorrecaoViewModel viewModel = new()
+        {
+            ProvaId = prova.Id,
+            NomeProva = prova.Nome,
+            QuantidadeQuestoes = prova.QuantidadeQuestoes,
+            TotalEnviado = linhas.Length,
+            AlunosDisponiveis = alunosDaTurma,
+            Linhas = linhas.ToList()
+        };
+
+        return View("/Modulos/Correcoes/Apresentacao/Views/RevisarLote.cshtml", viewModel);
+    }
+
+    [HttpPost]
+    public ActionResult SalvarLote(RevisarLoteCorrecaoViewModel viewModel)
+    {
+        Prova? prova = repositorioProva.SelecionarPorId(viewModel.ProvaId);
+
+        if (prova == null)
+            return NotFound();
+
+        List<LinhaLoteCorrecaoViewModel> linhas = viewModel.Linhas ?? new();
+
+        if (linhas.Count == 0)
+        {
+            TempData["Erro"] = "Nenhuma linha foi enviada para salvamento.";
+            return RedirectToAction(nameof(LancarEmLote), new { provaId = prova.Id });
+        }
+
+        ResultadoLoteCorrecaoViewModel resultado = new()
+        {
+            ProvaId = prova.Id,
+            NomeProva = prova.Nome,
+            TotalEnviado = linhas.Count
+        };
+
+        HashSet<Guid> alunosVistos = new();
+        List<Correcao> correcoes = new();
+
+        foreach (LinhaLoteCorrecaoViewModel linha in linhas)
+        {
+            if (linha.Ignorar)
+                continue;
+
+            // Revalida tudo no servidor: a tela de revisão pode ter sido alterada.
+            linha.MensagemErro = null;
+            linha.Salva = false;
+
+            Aluno? aluno = linha.AlunoId.HasValue
+                ? repositorioAluno.SelecionarPorId(linha.AlunoId.Value)
+                : null;
+
+            if (aluno == null)
+            {
+                Rejeitar(linha, "Selecione o aluno.");
+                continue;
+            }
+
+            linha.NomeAluno = aluno.Nome;
+
+            if (aluno.Turma.Id != prova.Turma.Id)
+            {
+                Rejeitar(linha, "O aluno não pertence à turma desta prova.");
+                continue;
+            }
+
+            if (!alunosVistos.Add(aluno.Id))
+            {
+                Rejeitar(linha, "Este aluno aparece mais de uma vez no lote.");
+                continue;
+            }
+
+            if (AlunoJaCorrigido(prova.Id, aluno.Id))
+            {
+                Rejeitar(linha, "Este aluno já possui uma correção registrada para esta prova.");
+                continue;
+            }
+
+            if (!TentarValidarGabarito(prova, linha.GabaritoAluno, out string gabarito, out string? erro))
+            {
+                Rejeitar(linha, erro!);
+                continue;
+            }
+
+            linha.GabaritoAluno = gabarito;
+            linha.Salva = true;
+
+            correcoes.Add(new Correcao(prova, aluno, gabarito));
+        }
+
+        repositorioCorrecao.CadastrarVarios(correcoes);
+
+        resultado.TotalSalvo = correcoes.Count;
+        resultado.TotalIgnorado = linhas.Count(l => l.Ignorar);
+        resultado.Rejeitadas = linhas
+            .Where(l => !l.Salva && !l.Ignorar)
+            .ToList();
+
+        // Sem redirect: o relatório por linha só existe nesta resposta.
+        // Um reenvio acidental é bloqueado pela regra "aluno já corrigido".
+        return View("/Modulos/Correcoes/Apresentacao/Views/ResultadoLote.cshtml", resultado);
+    }
+
+    private async Task<LinhaLoteCorrecaoViewModel> ProcessarImagemDoLoteAsync(
+        IFormFile arquivo,
+        Prova prova,
+        ILeitorDeGabarito leitorOmr,
+        object travaLeitura)
+    {
+        LinhaLoteCorrecaoViewModel linha = new()
+        {
+            NomeArquivo = string.IsNullOrWhiteSpace(arquivo.FileName)
+                ? "imagem"
+                : arquivo.FileName
+        };
+
+        if (arquivo.Length <= 0)
+        {
+            linha.MensagemErro = "O arquivo está vazio.";
+            return linha;
+        }
+
+        if (arquivo.Length > LimitesCorrecao.TamanhoMaximoPorImagemBytes)
+        {
+            linha.MensagemErro =
+                "A imagem ultrapassa o limite de " +
+                $"{LimitesCorrecao.TamanhoMaximoPorImagemBytes / (1024 * 1024)} MB.";
+
+            return linha;
+        }
+
+        byte[] conteudo;
+
+        lock (travaLeitura)
+        {
+            using Stream origem = arquivo.OpenReadStream();
+            using MemoryStream memoria = new();
+            origem.CopyTo(memoria);
+            conteudo = memoria.ToArray();
+        }
+
+        if (!PareceImagem(conteudo))
+        {
+            linha.MensagemErro =
+                "O arquivo enviado não parece ser uma imagem (use JPG, PNG, BMP ou WEBP).";
+
+            return linha;
+        }
+
+        ResultadoLeituraGabarito resultado;
+
+        using (MemoryStream stream = new(conteudo))
+        {
+            resultado = await leitorOmr.LerImagemAsync(stream);
+        }
+
+        if (!resultado.Sucesso)
+        {
+            linha.MensagemErro = resultado.MensagemErro;
+            return linha;
+        }
+
+        linha.GabaritoAluno = resultado.LetrasGabarito;
+
+        if (!int.TryParse(resultado.NumeroMatricula, out int numeroMatricula))
+        {
+            AdicionarErro(
+                linha,
+                $"Não foi possível ler a matrícula ({resultado.NumeroMatricula}). " +
+                "Selecione o aluno manualmente.");
+
+            return linha;
+        }
+
+        Aluno? aluno = repositorioAluno
+            .SelecionarTodos()
+            .FirstOrDefault(a =>
+                a.NumeroDeMatricula == numeroMatricula &&
+                a.Turma.Id == prova.Turma.Id);
+
+        if (aluno == null)
+        {
+            bool existeEmOutraTurma = repositorioAluno
+                .SelecionarTodos()
+                .Any(a => a.NumeroDeMatricula == numeroMatricula);
+
+            AdicionarErro(
+                linha,
+                existeEmOutraTurma
+                    ? $"A matrícula {numeroMatricula} pertence a um aluno de outra turma."
+                    : $"Matrícula {numeroMatricula} não encontrada na turma desta prova.");
+
+            return linha;
+        }
+
+        linha.AlunoId = aluno.Id;
+        linha.NomeAluno = aluno.Nome;
+
+        if (!TentarValidarGabarito(prova, linha.GabaritoAluno, out _, out string? erroGabarito))
+        {
+            AdicionarErro(linha, erroGabarito!);
+        }
+
+        return linha;
+    }
+
+    private static void AdicionarErro(LinhaLoteCorrecaoViewModel linha, string mensagem)
+    {
+        if (string.IsNullOrWhiteSpace(mensagem))
+            return;
+
+        linha.MensagemErro = string.IsNullOrWhiteSpace(linha.MensagemErro)
+            ? mensagem
+            : $"{linha.MensagemErro} {mensagem}";
+    }
+
+    private static void Rejeitar(LinhaLoteCorrecaoViewModel linha, string mensagem)
+    {
+        linha.MensagemErro = mensagem;
+        linha.Salva = false;
+    }
+
+    private static bool PareceImagem(byte[] conteudo)
+    {
+        if (conteudo.Length < 4)
+            return false;
+
+        // JPEG
+        if (conteudo[0] == 0xFF && conteudo[1] == 0xD8 && conteudo[2] == 0xFF)
+            return true;
+
+        // PNG
+        if (conteudo[0] == 0x89 && conteudo[1] == 0x50 &&
+            conteudo[2] == 0x4E && conteudo[3] == 0x47)
+        {
+            return true;
+        }
+
+        // BMP
+        if (conteudo[0] == 0x42 && conteudo[1] == 0x4D)
+            return true;
+
+        // WEBP (RIFF....WEBP)
+        if (conteudo[0] == 0x52 && conteudo[1] == 0x49 &&
+            conteudo[2] == 0x46 && conteudo[3] == 0x46)
+        {
+            return true;
+        }
+
+        // TIFF
+        bool tiffLittleEndian = conteudo[0] == 0x49 && conteudo[1] == 0x49;
+        bool tiffBigEndian = conteudo[0] == 0x4D && conteudo[1] == 0x4D;
+
+        return tiffLittleEndian || tiffBigEndian;
+    }
+
+    // ============================================================
+    // HELPERS DE VALIDAÇÃO / CONSULTA
+    // ============================================================
+
+    private List<SelecionarItemViewModel> ObterAlunosDaTurma(Prova prova)
+    {
+        return repositorioAluno
+            .SelecionarTodos()
+            .Where(a => a.Turma.Id == prova.Turma.Id)
+            .Select(a => new SelecionarItemViewModel(a.Id, a.Nome))
+            .ToList();
+    }
+
+    private bool AlunoJaCorrigido(Guid provaId, Guid alunoId)
+    {
+        return repositorioCorrecao
+            .SelecionarTodos()
+            .Any(c => c.Prova.Id == provaId && c.Aluno.Id == alunoId);
+    }
+
+    private static bool TentarValidarGabarito(
+        Prova prova,
+        string? gabarito,
+        out string gabaritoLimpo,
+        out string? mensagemErro)
+    {
+        gabaritoLimpo = (gabarito ?? string.Empty)
+            .Replace(" ", string.Empty)
+            .Trim()
+            .ToUpperInvariant();
+
+        if (string.IsNullOrWhiteSpace(gabaritoLimpo))
+        {
+            mensagemErro = "O gabarito do aluno não foi informado.";
+            return false;
+        }
+
+        if (gabaritoLimpo.Length != prova.QuantidadeQuestoes)
+        {
+            mensagemErro =
+                $"O gabarito deve conter exatamente " +
+                $"{prova.QuantidadeQuestoes} letras. " +
+                $"Você digitou {gabaritoLimpo.Length}.";
+
+            return false;
+        }
+
+        if (gabaritoLimpo.Contains('?'))
+        {
+            mensagemErro =
+                "O leitor não conseguiu identificar com segurança " +
+                "uma ou mais respostas. Revise as questões marcadas com '?'.";
+
+            return false;
+        }
+
+        if (gabaritoLimpo.Any(c => c < 'A' || c > 'E'))
+        {
+            mensagemErro = "O gabarito deve conter apenas as letras A, B, C, D ou E.";
+            return false;
+        }
+
+        mensagemErro = null;
+        return true;
     }
 
     [HttpGet]
