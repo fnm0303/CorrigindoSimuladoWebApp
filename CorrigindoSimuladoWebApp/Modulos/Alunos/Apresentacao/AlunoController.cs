@@ -1,3 +1,4 @@
+using CorrigindoSimuladoWebApp.Compartilhado.Infraestrutura.Banco;
 using CorrigindoSimuladoWebApp.Modulos.Alunos.Dominio;
 using CorrigindoSimuladoWebApp.Modulos.Alunos.Infraestrutura;
 using CorrigindoSimuladoWebApp.Modulos.Turmas.Dominio;
@@ -8,10 +9,10 @@ namespace CorrigindoSimuladoWebApp.Modulos.Alunos.Apresentacao;
 
 public sealed class AlunoController : Controller
 {
-    private readonly RepositorioAlunoEmArquivo repositorioAluno;
-    private readonly RepositorioTurmaEmArquivo repositorioTurma;
+    private readonly RepositorioAluno repositorioAluno;
+    private readonly RepositorioTurma repositorioTurma;
 
-    public AlunoController(RepositorioAlunoEmArquivo repositorioAluno, RepositorioTurmaEmArquivo repositorioTurma)
+    public AlunoController(RepositorioAluno repositorioAluno, RepositorioTurma repositorioTurma)
     {
         this.repositorioAluno = repositorioAluno;
         this.repositorioTurma = repositorioTurma;
@@ -169,10 +170,15 @@ public sealed class AlunoController : Controller
     [HttpPost]
     public ActionResult Excluir(ExcluirAlunoViewModel viewModel)
     {
-        bool conseguiuExcluir = repositorioAluno.Excluir(viewModel.Id);
+        ResultadoExclusao resultado = repositorioAluno.ExcluirComResultado(viewModel.Id);
 
-        if (!conseguiuExcluir)
+        if (resultado == ResultadoExclusao.NaoEncontrado)
             return NotFound();
+
+        if (resultado == ResultadoExclusao.PossuiVinculos)
+        {
+            TempData["Erro"] = "Não é possível excluir este aluno porque existem correções vinculadas a ele.";
+        }
 
         return RedirectToAction(nameof(Listar));
     }

@@ -1,3 +1,4 @@
+using CorrigindoSimuladoWebApp.Compartilhado.Infraestrutura.Banco;
 using CorrigindoSimuladoWebApp.Modulos.Alunos.Infraestrutura;
 using CorrigindoSimuladoWebApp.Modulos.Turmas.Dominio;
 using CorrigindoSimuladoWebApp.Modulos.Turmas.Infraestrutura;
@@ -7,9 +8,9 @@ namespace CorrigindoSimuladoWebApp.Modulos.Turmas.Apresentacao;
 
 public sealed class TurmaController : Controller
 {
-    private readonly RepositorioTurmaEmArquivo repositorioTurma;
-    private readonly RepositorioAlunoEmArquivo repositorioAluno;
-    public TurmaController(RepositorioTurmaEmArquivo repositorioTurma, RepositorioAlunoEmArquivo repositorioAluno)
+    private readonly RepositorioTurma repositorioTurma;
+    private readonly RepositorioAluno repositorioAluno;
+    public TurmaController(RepositorioTurma repositorioTurma, RepositorioAluno repositorioAluno)
     {
         this.repositorioTurma = repositorioTurma;
         this.repositorioAluno = repositorioAluno;
@@ -154,10 +155,15 @@ public sealed class TurmaController : Controller
     [HttpPost]
     public ActionResult Excluir(ExcluirTurmaViewModel viewModel)
     {
-        bool conseguiuExcluir = repositorioTurma.Excluir(viewModel.Id);
+        ResultadoExclusao resultado = repositorioTurma.ExcluirComResultado(viewModel.Id);
 
-        if (!conseguiuExcluir)
+        if (resultado == ResultadoExclusao.NaoEncontrado)
             return NotFound();
+
+        if (resultado == ResultadoExclusao.PossuiVinculos)
+        {
+            TempData["Erro"] = "Não é possível excluir esta turma porque existem alunos ou provas vinculados a ela.";
+        }
 
         return RedirectToAction(nameof(Listar));
     }

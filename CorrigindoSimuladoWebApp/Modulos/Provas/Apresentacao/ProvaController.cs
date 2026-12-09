@@ -1,3 +1,4 @@
+using CorrigindoSimuladoWebApp.Compartilhado.Infraestrutura.Banco;
 using CorrigindoSimuladoWebApp.Modulos.Provas.Dominio;
 using CorrigindoSimuladoWebApp.Modulos.Provas.Infraestrutura;
 using CorrigindoSimuladoWebApp.Modulos.Turmas.Dominio;
@@ -8,9 +9,9 @@ namespace CorrigindoSimuladoWebApp.Modulos.Provas.Apresentacao;
 
 public sealed class ProvaController : Controller
 {
-    private readonly RepositorioProvaEmArquivo repositorioProva;
-    private readonly RepositorioTurmaEmArquivo repositorioTurma;
-    public ProvaController(RepositorioProvaEmArquivo repositorioProva, RepositorioTurmaEmArquivo repositorioTurma)
+    private readonly RepositorioProva repositorioProva;
+    private readonly RepositorioTurma repositorioTurma;
+    public ProvaController(RepositorioProva repositorioProva, RepositorioTurma repositorioTurma)
     {
         this.repositorioProva = repositorioProva;
         this.repositorioTurma = repositorioTurma;
@@ -179,10 +180,15 @@ public sealed class ProvaController : Controller
     [HttpPost]
     public ActionResult Excluir(ExcluirProvaViewModel viewModel)
     {
-        bool conseguiuExcluir = repositorioProva.Excluir(viewModel.Id);
+        ResultadoExclusao resultado = repositorioProva.ExcluirComResultado(viewModel.Id);
 
-        if (!conseguiuExcluir)
+        if (resultado == ResultadoExclusao.NaoEncontrado)
             return NotFound();
+
+        if (resultado == ResultadoExclusao.PossuiVinculos)
+        {
+            TempData["Erro"] = "Não é possível excluir esta prova porque existem correções vinculadas a ela.";
+        }
 
         return RedirectToAction(nameof(Listar));
     }
