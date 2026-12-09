@@ -15,15 +15,26 @@ public class ContextoJson
     public List<Aluno> Alunos { get; set; } = new List<Aluno>();
     public List<Prova> Provas { get; set; } = new List<Prova>();
     public List<Correcao> Correcoes { get; set; } = new List<Correcao>();
-    public ContextoJson()
+    public ContextoJson() : this(ObterCaminhoPadrao())
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(caminhoArquivoDados)!);
+    }
+
+    public ContextoJson(string caminhoArquivoDados)
+    {
+        this.caminhoArquivoDados = caminhoArquivoDados;
+    }
+
+    /// <summary>
+    /// Caminho do arquivo usado pelo aplicativo antigo (persistência em JSON).
+    /// </summary>
+    public static string ObterCaminhoPadrao()
     {
         string caminhoAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
         string caminhoDiretorioAplicativo = Path.Join(caminhoAppData, "CorrigindoSimulado-WebApp");
 
-        Directory.CreateDirectory(caminhoDiretorioAplicativo);
-
-        caminhoArquivoDados = Path.Join(caminhoDiretorioAplicativo, "dados.json");
+        return Path.Join(caminhoDiretorioAplicativo, "dados.json");
     }
 
     public void Salvar()

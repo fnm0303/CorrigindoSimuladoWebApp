@@ -10,14 +10,14 @@ namespace CorrigindoSimuladoWebApp.Modulos.Correcoes.Apresentacao;
 
 public sealed class CorrecaoController : Controller
 {
-    private readonly RepositorioCorrecaoEmArquivo repositorioCorrecao;
-    private readonly RepositorioProvaEmArquivo repositorioProva;
-    private readonly RepositorioAlunoEmArquivo repositorioAluno;
+    private readonly RepositorioCorrecao repositorioCorrecao;
+    private readonly RepositorioProva repositorioProva;
+    private readonly RepositorioAluno repositorioAluno;
 
     public CorrecaoController(
-        RepositorioCorrecaoEmArquivo repositorioCorrecao,
-        RepositorioProvaEmArquivo repositorioProva,
-        RepositorioAlunoEmArquivo repositorioAluno)
+        RepositorioCorrecao repositorioCorrecao,
+        RepositorioProva repositorioProva,
+        RepositorioAluno repositorioAluno)
     {
         this.repositorioCorrecao = repositorioCorrecao;
         this.repositorioProva = repositorioProva;
